@@ -6,6 +6,7 @@ import {
   FolderPlus,
   Home,
   Moon,
+  RotateCw,
   PanelRight,
   Search,
   Settings,
@@ -35,6 +36,10 @@ interface TopBarProps {
   onTogglePreview: () => void;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
+  /** Rescans the open folder; left out for folders that can't be refreshed (the demo). */
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  refreshTitle?: string;
 }
 
 export function TopBar({
@@ -57,6 +62,9 @@ export function TopBar({
   onTogglePreview,
   onToggleTheme,
   onOpenSettings,
+  onRefresh,
+  refreshing = false,
+  refreshTitle = 'Refresh (F5)',
 }: TopBarProps) {
   const [favDropdownOpen, setFavDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -294,6 +302,20 @@ export function TopBar({
 
       {/* Right Utility Controls */}
       <div className="flex items-center gap-1 shrink-0">
+        {onRefresh && (
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={refreshing}
+            title={refreshing ? 'Refreshing…' : refreshTitle}
+            aria-label={refreshing ? 'Refreshing' : refreshTitle}
+            aria-busy={refreshing}
+            className="h-8 w-8 inline-flex items-center justify-center rounded-md text-[#5C5C5C] dark:text-[#A6A6A6] hover:bg-[#E8E8E8] dark:hover:bg-[#333333] hover:text-[#1A1A1A] dark:hover:text-[#F3F3F3] disabled:opacity-60 disabled:cursor-progress disabled:hover:bg-transparent dark:disabled:hover:bg-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#0067C0]"
+          >
+            <RotateCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onTogglePreview}

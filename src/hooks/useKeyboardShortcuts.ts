@@ -20,6 +20,8 @@ interface KeyboardShortcutOptions {
   onTogglePreview: () => void;
   /** F2 on the selected item. */
   onRenameEntry: (entry: FileEntry) => void;
+  /** F5: rescan the open folder. Left out when the open folder can't be refreshed. */
+  onRefresh?: () => void;
 }
 
 /** Global keyboard shortcuts & arrow-key navigation (AGENTS.md §4.4). */
@@ -40,6 +42,7 @@ export function useKeyboardShortcuts({
   onNavigateUp,
   onTogglePreview,
   onRenameEntry,
+  onRefresh,
 }: KeyboardShortcutOptions) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -124,6 +127,13 @@ export function useKeyboardShortcuts({
         return;
       }
 
+      // F5: rescan the open folder instead of reloading the page
+      if (e.key === 'F5' && !isInputFocused && onRefresh && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        onRefresh();
+        return;
+      }
+
       // F2: rename the selected item
       if (e.key === 'F2' && !isInputFocused && selectedEntry && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
@@ -170,5 +180,6 @@ export function useKeyboardShortcuts({
     onNavigateUp,
     onTogglePreview,
     onRenameEntry,
+    onRefresh,
   ]);
 }

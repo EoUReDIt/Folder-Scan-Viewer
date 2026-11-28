@@ -37,8 +37,8 @@ Status values: ⏳ Not started · 🟡 In progress · ✅ Done · ❌ Blocked
 | L9 | Low | Secondary greys `#767676` / `#8E8E8E` fall below AA contrast on several backgrounds (search box, Backspace hint, sidebar counts, settings paths) | ✅ Merged | [EoUReDIt/Folder-Scan-Viewer#17](https://github.com/EoUReDIt/Folder-Scan-Viewer/pull/17) |
 | L10 | Low | Empty-state icons in the file list are `#6E6E6E` in dark mode, 2.93:1 on `#272727` (below 3:1, though decorative) | ✅ Merged | [EoUReDIt/Folder-Scan-Viewer#19](https://github.com/EoUReDIt/Folder-Scan-Viewer/pull/19) |
 | F1 | ✨ Feature | First launch always opens the demo folders; there is no step to choose a real project folder as the Default | ✅ Merged | [EoUReDIt/Folder-Scan-Viewer#20](https://github.com/EoUReDIt/Folder-Scan-Viewer/pull/20) |
-| F2 | ✨ Feature | No way to rename anything from inside the app | 🟡 Ready for review | [EoUReDIt/Folder-Scan-Viewer#21](https://github.com/EoUReDIt/Folder-Scan-Viewer/pull/21) |
-| F3 | ✨ Feature | No manual refresh: changes on disk only show after reconnecting or restarting | ⏳ Not started | |
+| F2 | ✨ Feature | No way to rename anything from inside the app | ✅ Merged | [EoUReDIt/Folder-Scan-Viewer#21](https://github.com/EoUReDIt/Folder-Scan-Viewer/pull/21) |
+| F3 | ✨ Feature | No manual refresh: changes on disk only show after reconnecting or restarting | 🟡 Ready for review | [EoUReDIt/Folder-Scan-Viewer#22](https://github.com/EoUReDIt/Folder-Scan-Viewer/pull/22) |
 | F4 | ✨ Feature | Only one item can be selected at a time, and files can't be cut and pasted into another folder | ⏳ Not started | |
 
 ---
@@ -1398,8 +1398,8 @@ Persisting a real Default already works (H1, H2): the desktop shell rescans save
 | 🔀 PR | ✅ | [EoUReDIt/Folder-Scan-Viewer#21](https://github.com/EoUReDIt/Folder-Scan-Viewer/pull/21) |
 | 📝 Proposal | ✅ | Below (option C: pinned-folder names and items on disk; agreed 2026-11-28) |
 | 🔧 Implementation | ✅ | Below |
-| ✅ Ready-to-close check | ✅ | Below; waiting for merge approval |
-| 🏁 Closed | ⏳ | |
+| ✅ Ready-to-close check | ✅ | Below |
+| 🏁 Closed | ✅ | Merged 2026-11-28 as [EoUReDIt/Folder-Scan-Viewer#21](https://github.com/EoUReDIt/Folder-Scan-Viewer/pull/21) |
 
 ### Problem
 
@@ -1479,15 +1479,72 @@ Found while testing: current Chromium has `move()` on files only, not on folders
 | Stage | Status | Notes |
 |-------|--------|-------|
 | 📋 Document | ✅ | This section |
-| 🔀 PR | ⏳ | Starts after F2 merges |
-| 📝 Proposal | ⏳ | |
-| 🔧 Implementation | ⏳ | |
-| ✅ Ready-to-close check | ⏳ | |
+| 🔀 PR | ✅ | [EoUReDIt/Folder-Scan-Viewer#22](https://github.com/EoUReDIt/Folder-Scan-Viewer/pull/22) |
+| 📝 Proposal | ✅ | Below; agreed 2026-11-28 |
+| 🔧 Implementation | ✅ | Below |
+| ✅ Ready-to-close check | ✅ | Below; waiting for merge approval |
 | 🏁 Closed | ⏳ | |
 
 ### Problem
 
 User request: "a manual refresh button". A local folder is scanned once, when it is mounted or reconnected. Files added, removed or changed on disk afterwards don't appear until the folder is reconnected or the app restarts, and there is no button to rescan it.
+
+### Proposal
+
+**Button and shortcut**
+
+- A **Refresh** button (circular-arrow icon) in the top bar, left of the Quick Preview button. Tooltip `Refresh (F5)`.
+- **F5** does the same. It is ignored while typing in a field or while a dialog is open. In the browser it replaces the page reload; that loses nothing, because the app restores its state on reload anyway.
+- While the scan runs, the icon spins, the button is disabled and has `aria-busy`. A second press does nothing until the scan finishes.
+- The demo has no button. Demo files never change, and a button that does nothing would be a dead button.
+
+**What it rescans**
+
+- The open pinned folder, from disk, with the same scanner as startup:
+  - desktop: the `scan_folder` command
+  - Chrome / Edge: the stored folder handle
+- Any other pinned folder that overlaps it, so they don't disagree: a pinned folder inside the open one, or the folder the open one sits inside.
+- A folder opened with the fallback picker is a read-only copy with no handle, so it can't be rescanned. There, **Refresh** opens the folder picker for the same folder (the existing **Choose again**) and the tooltip says so.
+
+**What stays the same after a refresh**
+
+- The current subfolder, search, filters, sort and scope.
+- The selected row, if the item still exists. If it was removed, nothing is selected and the preview closes.
+- If the open subfolder itself was removed, Foldary goes to the nearest folder above it that still exists, and a toast says so.
+- The grid doesn't flash empty: the old list stays until the new one arrives.
+
+**Feedback**
+
+- Success: toast `Refreshed "Projects"`. When something changed, it adds the change, e.g. `· 3 added, 1 removed`.
+- Folder moved or deleted, or access lost: the existing **Reconnect** / **Choose again** screen, as at startup. In the browser, the click can ask for access again directly.
+
+**Out of scope**: watching the disk for changes automatically; refreshing on a timer; refreshing every pinned folder at once.
+
+### Implementation
+
+| Change | File |
+|--------|------|
+| What changed between two scans, the toast text, overlapping pinned folders, nearest existing subfolder. 7 tests | `src/services/refresh.ts`, `src/services/refresh.test.ts` |
+| `restoreLocalFolder` returns the new entries (or `null`) instead of `true`/`false` | `src/hooks/useLocalFolders.ts` |
+| `useRefresh`: rescans the open folder and the pinned folders that overlap it, one scan at a time; opens the picker for a read-only copy; moves up when the open subfolder is gone; toasts | `src/hooks/useRefresh.ts` |
+| **Refresh** button left of Quick Preview: spins and is disabled with `aria-busy` while scanning; hidden for the demo | `src/components/TopBar.tsx` |
+| `F5` shortcut (not while typing or while a dialog is open); shortcuts list | `src/hooks/useKeyboardShortcuts.ts`, `src/components/SettingsModal.tsx` |
+| Wiring; keeps the selected row by its path, because row ids change on every scan | `src/App.tsx` |
+| Service, hook and component lists | `AGENTS.md` |
+
+One change from the proposal: when the selected item was removed, the first row is selected (the app's existing rule whenever the selected row disappears) rather than nothing.
+
+### Ready-to-close check
+
+| Check | Result |
+|-------|--------|
+| `npm run lint` | ✅ 0 errors |
+| `npm test` | ✅ 61 tests (54 → 61) |
+| `npm run build` | ✅ JS bundle 347.9 → 351.2 kB |
+| `cargo test` | ➖ No Rust changes |
+| F3 browser test (production build, a real browser folder stood in by OPFS) | ✅ 26/26, in light and dark. A file added, removed and changed on disk shows after **Refresh** with the toast `Refreshed "ProjectX" · 1 added, 1 removed, 1 changed`; the selected row and its preview stay; `F5` refreshes without reloading the page and keeps the search; `F5` inside the search box does nothing; a removed selected file falls back to the first row; deleting the open subfolder moves up to its parent with a toast; the demo has no button and `F5` does nothing there; for a read-only copy the tooltip says to choose the folder again and **Refresh** opens the folder picker |
+| Browser regression suite | ✅ L1 6, H1 13, H2 23, M2 24, M3 22, M4 16, M5 17, M6 7, L3 37, F1 22, F2 49; all unchanged. 🟡 H3 stops early and M1 fails 1 check (a fixture date that has aged), identically on `main`, so the test scripts are stale; F3 doesn't touch either |
+| Desktop (Tauri) refresh | 🟡 Uses the existing `scan_folder` command; the app window itself can't run in the cloud container |
 
 ---
 
