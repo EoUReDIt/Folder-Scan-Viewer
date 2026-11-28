@@ -32,6 +32,7 @@ import { useFolderMounting } from './hooks/useFolderMounting';
 import { useFavorites } from './hooks/useFavorites';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useFileActions } from './hooks/useFileActions';
+import { useRefresh } from './hooks/useRefresh';
 import { useRename } from './hooks/useRename';
 import { TopBar } from './components/TopBar';
 import { Sidebar } from './components/Sidebar';
@@ -299,6 +300,27 @@ export default function App() {
   );
   const canRenameEntries = renameBlockedReason() === null;
 
+  const refresher = useRefresh({
+    favorites: config.favorites,
+    navigation,
+    activeRootEntries,
+    activeLocalStatus,
+    local,
+    chooseLocalFolderAgain: mounting.chooseLocalFolderAgain,
+    notify,
+  });
+  const { refresh } = refresher;
+  // Keep the selected item selected across the rescan (entry ids change on every scan)
+  const handleRefresh = useCallback(() => {
+    const keepPath = selectedEntry?.entryPath ?? null;
+    void refresh().then((entries) => {
+      if (entries && keepPath && entries.some((e) => e.entryPath === keepPath)) {
+        setPendingSelectPath(keepPath);
+      }
+    });
+  }, [refresh, selectedEntry]);
+  const onRefresh = refresher.canRefresh ? handleRefresh : undefined;
+
   const clearSearch = useCallback(() => setSearchQuery(''), []);
   const togglePreview = useCallback(() => setPreviewOpen((prev) => !prev), []);
   useKeyboardShortcuts({
@@ -318,6 +340,7 @@ export default function App() {
     onNavigateUp: navigation.navigateUp,
     onTogglePreview: togglePreview,
     onRenameEntry: handleRenameEntry,
+    onRefresh,
   });
 
   // Accessible name for the file grid: the folder currently on screen
@@ -374,6 +397,9 @@ export default function App() {
         onSetCurrentAsDefault={favoriteActions.setCurrentAsDefault}
         onAddLocalFolder={mounting.addLocalFolder}
         onTogglePreview={togglePreview}
+        onRefresh={onRefresh}
+        refreshing={refresher.refreshing}
+        refreshTitle={refresher.refreshTitle}
         onToggleTheme={() =>
           setConfig((prev) => ({
             ...prev,

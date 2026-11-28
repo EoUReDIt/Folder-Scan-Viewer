@@ -76,48 +76,49 @@ export function useLocalFolders(favorites: FavoriteFolder[], notify: Notify) {
   );
 
   // Rescan a local favorite from its stored handle. `request` asks the browser for
-  // permission and must only be true inside a click handler.
+  // permission and must only be true inside a click handler (or key press).
+  // Resolves to the new entries, or null when the folder could not be read.
   const restoreLocalFolder = useCallback(
-    async (id: string, request: boolean, nativePath?: string): Promise<boolean> => {
+    async (id: string, request: boolean, nativePath?: string): Promise<FileEntry[] | null> => {
       if (NATIVE_SHELL) {
         // Imported or browser-made favorites have no disk path: the folder must be picked again
         if (!nativePath) {
           setFolderStatus(id, 'needs-remount');
-          return false;
+          return null;
         }
         try {
           const scanned = await scanNativeFolder(nativePath, id);
           setLocalFolders((prev) => ({ ...prev, [id]: scanned.entries }));
           reportTruncatedScan(scanned);
           setFolderStatus(id, 'ready');
-          return true;
+          return scanned.entries;
         } catch {
           // Moved, deleted, or never picked on this computer (outside the allowlist)
           setFolderStatus(id, 'needs-remount');
-          return false;
+          return null;
         }
       }
       const handle = handlesRef.current[id] ?? (await loadHandle(id));
       if (!handle) {
         setFolderStatus(id, 'needs-remount');
-        return false;
+        return null;
       }
       handlesRef.current[id] = handle;
       const permission = await getHandlePermission(handle, { request });
       if (permission !== 'granted') {
         setFolderStatus(id, 'needs-permission');
-        return false;
+        return null;
       }
       try {
         const scanned = await scanDirectoryHandle(handle, id);
         setLocalFolders((prev) => ({ ...prev, [id]: scanned.entries }));
         reportTruncatedScan(scanned);
         setFolderStatus(id, 'ready');
-        return true;
+        return scanned.entries;
       } catch {
         // Folder was moved or deleted since it was mounted
         setFolderStatus(id, 'needs-remount');
-        return false;
+        return null;
       }
     },
     [reportTruncatedScan, setFolderStatus]
