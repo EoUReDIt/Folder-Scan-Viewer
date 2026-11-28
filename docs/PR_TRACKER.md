@@ -1543,7 +1543,7 @@ One change from the proposal: when the selected item was removed, the first row 
 | `npm run build` | ✅ JS bundle 347.9 → 351.2 kB |
 | `cargo test` | ➖ No Rust changes |
 | F3 browser test (production build, a real browser folder stood in by OPFS) | ✅ 26/26, in light and dark. A file added, removed and changed on disk shows after **Refresh** with the toast `Refreshed "ProjectX" · 1 added, 1 removed, 1 changed`; the selected row and its preview stay; `F5` refreshes without reloading the page and keeps the search; `F5` inside the search box does nothing; a removed selected file falls back to the first row; deleting the open subfolder moves up to its parent with a toast; the demo has no button and `F5` does nothing there; for a read-only copy the tooltip says to choose the folder again and **Refresh** opens the folder picker |
-| Browser regression suite | ⏳ Running |
+| Browser regression suite | ✅ L1 6, H1 13, H2 23, M2 24, M3 22, M4 16, M5 17, M6 7, L3 37, F1 22, F2 49; all unchanged. 🟡 H3 stops early and M1 fails 1 check (a fixture date that has aged), identically on `main`, so the test scripts are stale; F3 doesn't touch either |
 | Desktop (Tauri) refresh | 🟡 Uses the existing `scan_folder` command; the app window itself can't run in the cloud container |
 
 ---
